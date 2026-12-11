@@ -1,0 +1,480 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider        = "prisma-client-js"
+  binaryTargets   = ["linux-musl-openssl-3.0.x", "native"]
+  previewFeatures = ["filteredRelationCount", "extendedWhereUnique", "orderByNulls"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  email        String  @unique
+  phone        String?
+  passwordHash String  @map("password_hash")
+  isActive     Boolean @default(true) @map("is_active")
+  isSuperAdmin Boolean @default(false) @map("is_super_admin")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  listOwnedBusiness            Business[]
+  listStoreMember              StoreMember[]
+  listSaleAsCashier            Sale[]
+  listServiceProvider          ServiceProvider[]
+  listStockMovementCreated     StockMovement[]
+  listBookingCreated           Booking[]
+
+  @@map("users")
+}
+
+model Business {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId       String       @map("owner_id") @db.Uuid
+  name          String
+  businessType  BusinessType @map("business_type")
+  enableBooking Boolean      @default(false) @map("enable_booking")
+  enableStock   Boolean      @default(true) @map("enable_stock")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner User @relation(fields: [ownerId], references: [id])
+
+  listStore    Store[]
+  listRole     Role[]
+  listCategory Category[]
+  listProduct  Product[]
+  listCustomer Customer[]
+
+  @@index([ownerId])
+  @@map("business")
+}
+
+model Store {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId String  @map("business_id") @db.Uuid
+  name       String
+  address    String?
+  phone      String?
+  isActive   Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  listStoreMember     StoreMember[]
+  listStock           Stock[]
+  listSale            Sale[]
+  listServiceProvider ServiceProvider[]
+  listBookingResource BookingResource[]
+  listBooking         Booking[]
+
+  @@index([businessId])
+  @@map("store")
+}
+
+model Role {
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId String @map("business_id") @db.Uuid
+  name       String
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  listPermission  Permission[]
+  listStoreMember StoreMember[]
+
+  @@unique([businessId, name])
+  @@map("role")
+}
+
+model Permission {
+  id       String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  roleId   String           @map("role_id") @db.Uuid
+  resource String
+  action   PermissionAction
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, resource, action])
+  @@map("permission")
+}
+
+model StoreMember {
+  id      String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId  String @map("user_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  roleId  String @map("role_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user  User  @relation(fields: [userId], references: [id])
+  store Store @relation(fields: [storeId], references: [id])
+  role  Role  @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, storeId])
+  @@index([storeId])
+  @@index([roleId])
+  @@map("store_member")
+}
+
+model Category {
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId String @map("business_id") @db.Uuid
+  name       String
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  listProduct Product[]
+
+  @@unique([businessId, name])
+  @@map("category")
+}
+
+model Product {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId      String      @map("business_id") @db.Uuid
+  categoryId      String?     @map("category_id") @db.Uuid
+  sku             String
+  name            String
+  type            ProductType
+  pricingUnit     PricingUnit @default(PER_ITEM) @map("pricing_unit")
+  price           BigInt      @default(0)
+  costPrice       BigInt      @default(0) @map("cost_price")
+  unit            String?
+  durationMinutes Int?        @map("duration_minutes")
+  trackStock      Boolean     @default(false) @map("track_stock")
+  deletedAt       DateTime?   @map("deleted_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business  @relation(fields: [businessId], references: [id])
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  listStock           Stock[]
+  listSaleItem        SaleItem[]
+  listBookingResource BookingResource[]
+
+  @@unique([businessId, sku])
+  @@index([categoryId])
+  @@map("product")
+}
+
+model Customer {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId String  @map("business_id") @db.Uuid
+  name       String
+  phone      String?
+  email      String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  listSale    Sale[]
+  listBooking Booking[]
+
+  @@index([businessId])
+  @@map("customer")
+}
+
+model Stock {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId     String @map("store_id") @db.Uuid
+  productId   String @map("product_id") @db.Uuid
+  quantity    BigInt @default(0)
+  minQuantity BigInt @default(0) @map("min_quantity")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  store   Store   @relation(fields: [storeId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  listStockMovement StockMovement[]
+
+  @@unique([storeId, productId])
+  @@index([productId])
+  @@map("stock")
+}
+
+model StockMovement {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stockId     String            @map("stock_id") @db.Uuid
+  type        StockMovementType
+  quantity    BigInt
+  referenceId String?           @map("reference_id") @db.Uuid
+  createdById String            @map("created_by") @db.Uuid
+  note        String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  stock     Stock @relation(fields: [stockId], references: [id])
+  createdBy User  @relation(fields: [createdById], references: [id])
+
+  @@index([stockId])
+  @@index([referenceId])
+  @@map("stock_movement")
+}
+
+model Sale {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId    String     @map("store_id") @db.Uuid
+  cashierId  String     @map("cashier_id") @db.Uuid
+  customerId String?    @map("customer_id") @db.Uuid
+  invoiceNo  String     @unique @map("invoice_no")
+  subtotal   BigInt     @default(0)
+  discount   BigInt     @default(0)
+  tax        BigInt     @default(0)
+  total      BigInt     @default(0)
+  status     SaleStatus @default(PENDING)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  store    Store     @relation(fields: [storeId], references: [id])
+  cashier  User      @relation(fields: [cashierId], references: [id])
+  customer Customer? @relation(fields: [customerId], references: [id])
+
+  listSaleItem SaleItem[]
+  listPayment  Payment[]
+
+  @@index([storeId])
+  @@index([cashierId])
+  @@index([customerId])
+  @@map("sale")
+}
+
+model SaleItem {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  saleId    String  @map("sale_id") @db.Uuid
+  productId String  @map("product_id") @db.Uuid
+  bookingId String? @map("booking_id") @db.Uuid
+  qty       BigInt
+  unitPrice BigInt  @map("unit_price")
+  discount  BigInt  @default(0)
+  subtotal  BigInt
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sale    Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product  @relation(fields: [productId], references: [id])
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@index([saleId])
+  @@index([productId])
+  @@index([bookingId])
+  @@map("sale_item")
+}
+
+model Payment {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  saleId         String        @map("sale_id") @db.Uuid
+  method         PaymentMethod
+  amount         BigInt
+  amountReceived BigInt        @map("amount_received")
+  changeAmount   BigInt        @default(0) @map("change_amount")
+  reference      String?
+  paidAt         DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sale Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([saleId])
+  @@map("payment")
+}
+
+model ServiceProvider {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId     String  @map("store_id") @db.Uuid
+  userId      String  @map("user_id") @db.Uuid
+  displayName String  @map("display_name")
+  isActive    Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  store Store @relation(fields: [storeId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  listProviderSchedule ProviderSchedule[]
+  listBookingResource  BookingResource[]
+
+  @@unique([storeId, userId])
+  @@index([userId])
+  @@map("service_provider")
+}
+
+model ProviderSchedule {
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  providerId String @map("provider_id") @db.Uuid
+  dayOfWeek  Int    @map("day_of_week") @db.SmallInt
+  startTime  String @map("start_time") @db.VarChar(5)
+  endTime    String @map("end_time") @db.VarChar(5)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  provider ServiceProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, dayOfWeek])
+  @@map("provider_schedule")
+}
+
+model BookingResource {
+  id               String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId          String              @map("store_id") @db.Uuid
+  productId        String              @map("product_id") @db.Uuid
+  providerId       String?             @map("provider_id") @db.Uuid
+  type             BookingResourceType
+  name             String
+  capacity         Int                 @default(1)
+  priceOverride    BigInt?             @map("price_override")
+  durationOverride Int?                @map("duration_override")
+  isActive         Boolean             @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  store    Store            @relation(fields: [storeId], references: [id])
+  product  Product          @relation(fields: [productId], references: [id])
+  provider ServiceProvider? @relation(fields: [providerId], references: [id])
+
+  listBooking Booking[]
+
+  @@index([storeId])
+  @@index([productId])
+  @@index([providerId])
+  @@map("booking_resource")
+}
+
+model Booking {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId           String        @map("store_id") @db.Uuid
+  customerId        String        @map("customer_id") @db.Uuid
+  bookingResourceId String        @map("booking_resource_id") @db.Uuid
+  createdById       String        @map("created_by") @db.Uuid
+  startAt           DateTime      @map("start_at") @db.Timestamptz(6)
+  endAt             DateTime      @map("end_at") @db.Timestamptz(6)
+  nextBillingDate   DateTime?     @map("next_billing_date") @db.Timestamptz(6)
+  depositAmount     BigInt        @default(0) @map("deposit_amount")
+  depositStatus     DepositStatus @default(NONE) @map("deposit_status")
+  status            BookingStatus @default(PENDING)
+  notes             String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  store           Store           @relation(fields: [storeId], references: [id])
+  customer        Customer        @relation(fields: [customerId], references: [id])
+  bookingResource BookingResource @relation(fields: [bookingResourceId], references: [id])
+  createdBy       User            @relation(fields: [createdById], references: [id])
+
+  listSaleItem SaleItem[]
+
+  @@index([storeId])
+  @@index([customerId])
+  @@index([bookingResourceId, startAt, endAt])
+  @@map("booking")
+}
+
+enum BusinessType {
+  RETAIL
+  FOOD_BEVERAGE
+  SERVICE
+  RENTAL
+  ACCOMMODATION
+  OTHER
+}
+
+enum PermissionAction {
+  MANAGE
+  CREATE
+  READ
+  UPDATE
+  DELETE
+}
+
+enum ProductType {
+  GOODS
+  SERVICE
+  RENTAL
+}
+
+enum PricingUnit {
+  PER_ITEM
+  PER_SESSION
+  PER_HOUR
+  PER_DAY
+  PER_MONTH
+}
+
+enum StockMovementType {
+  IN
+  OUT
+  ADJUSTMENT
+  SALE
+  SALE_VOID
+}
+
+enum SaleStatus {
+  PENDING
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  QRIS
+  DEBIT_CARD
+  CREDIT_CARD
+  E_WALLET
+}
+
+enum BookingResourceType {
+  PERSON
+  ROOM
+  UNIT
+  EQUIPMENT
+}
+
+enum DepositStatus {
+  NONE
+  PENDING
+  PAID
+  REFUNDED
+  FORFEITED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
