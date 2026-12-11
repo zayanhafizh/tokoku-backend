@@ -86,4 +86,4 @@ Semua endpoint diawali `/v1`. Endpoint list mendukung pagination (`page`, `perPa
 
 ## Frontend
 
-Frontend ada di folder saudara `../tokoku-web` (Next.js 16 + Mantine 9, stack sama dengan `web-application`). Backend sudah mengizinkan CORS dari origin mana pun, jadi cukup set `NEXT_PUBLIC_BACKEND_HOST=http://localhost:3000` di `.env` frontend lalu jalankan `npm run dev` (port 3001). Detail ada di `../tokoku-web/README.md`.
+Frontend ada di folder saudara `../tokoku-web` (Next.js 16 + Mantine 9, stack sama dengan `web-application`). Backend sudah mengizinkan CORS dari origin mana pun, jadi cukup set `NEXT_PUBLIC_BACKEND_HOST=http://localhost:3001` di `.env` frontend lalu jalankan `npm run dev` (port 3000). Detail ada di `../tokoku-web/README.md`.

@@ -11,7 +11,7 @@ COPY package*.json ./
 COPY prisma ./prisma
 RUN npm ci
 
-EXPOSE 3000
+EXPOSE 3001
 
 # Build Stage
 FROM node:24-alpine AS build

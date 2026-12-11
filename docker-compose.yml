@@ -12,10 +12,11 @@ services:
     env_file: .env
     environment:
       HTTP_HOST: 0.0.0.0
+      HTTP_PORT: 3001
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/tokoku?schema=public
       CACHE_REDIS_HOST: redis
     ports:
-      - '3000:3000'
+      - '3001:3001'
     depends_on:
       - postgres
       - redis
