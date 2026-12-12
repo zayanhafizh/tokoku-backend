@@ -23,8 +23,8 @@ export class UserWhereInputDto implements Prisma.UserWhereInput {
   public isActive?: boolean | Prisma.BoolFilter;
 
   @IsOptional()
-  @IsPrismaBoolFilter()
-  public isSuperAdmin?: boolean | Prisma.BoolFilter;
+  @IsPrismaUUIDFilter()
+  public systemRoleId?: string | Prisma.UuidNullableFilter | null;
 
   @IsOptional()
   @IsPrismaDateTimeFilter()

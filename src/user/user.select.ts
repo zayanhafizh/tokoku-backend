@@ -6,7 +6,8 @@ export const selectUser = {
   email: true,
   phone: true,
   isActive: true,
-  isSuperAdmin: true,
+  systemRoleId: true,
+  systemRole: { select: { id: true, name: true, type: true } },
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.UserSelect;

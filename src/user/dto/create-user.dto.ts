@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
 import { RegisterDto } from '../../auth/dto/register.dto';
 
 export class CreateUserDto extends RegisterDto {
@@ -7,6 +7,6 @@ export class CreateUserDto extends RegisterDto {
   public isActive?: boolean;
 
   @IsOptional()
-  @IsBoolean()
-  public isSuperAdmin?: boolean;
+  @IsUUID()
+  public systemRoleId?: string | null;
 }

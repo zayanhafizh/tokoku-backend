@@ -2,7 +2,8 @@ import { RawRuleOf } from '@casl/ability';
 import { createPrismaAbility } from '@casl/prisma';
 import { Injectable } from '@nestjs/common';
 import { PermissionAction } from '@prisma/client';
-import { AuthContext } from '../auth/types/auth-context.type';
+import { AuthContext, RolePermission } from '../auth/types/auth-context.type';
+import { SUPER_ADMIN_SUBJECT } from '../role/system-role';
 import { getScopeConditions, TenantScope } from './scope/scope-conditions';
 import { AppAbility } from './types/ability.type';
 import { Action } from './types/action.type';
@@ -26,6 +27,7 @@ const isGrantableSubject = (value: string): value is GrantableSubjectName =>
 export class CaslAbilityFactory {
   getRawRules({
     user,
+    systemPermissions,
     ownedBusinesses,
     memberships,
   }: AuthContext): RawRuleOf<AppAbility>[] {
@@ -42,18 +44,17 @@ export class CaslAbilityFactory {
       },
     ];
 
-    if (user.isSuperAdmin) rawRules.push({ action: 'manage', subject: 'all' });
+    for (const { resource, action } of systemPermissions) {
+      if (resource !== SUPER_ADMIN_SUBJECT && !isGrantableSubject(resource))
+        continue;
 
-    for (const { businessId, storeIds } of ownedBusinesses) {
+      rawRules.push({ action: permissionActionMap[action], subject: resource });
+    }
+
+    for (const { businessId, storeIds, permissions } of ownedBusinesses) {
       const scope: TenantScope = { businessId, storeIds, isOwner: true };
 
-      for (const subject of grantableSubjectNames) {
-        rawRules.push({
-          action: 'manage',
-          subject,
-          conditions: getScopeConditions(subject, scope),
-        });
-      }
+      rawRules.push(...this.getScopedRules(permissions, scope));
     }
 
     for (const { businessId, storeId, permissions } of memberships) {
@@ -66,20 +67,28 @@ export class CaslAbilityFactory {
       rawRules.push(
         { action: 'read', subject: 'Business', conditions: { id: businessId } },
         { action: 'read', subject: 'Store', conditions: { id: storeId } },
+        ...this.getScopedRules(permissions, scope),
       );
-
-      for (const { resource, action } of permissions) {
-        if (!isGrantableSubject(resource)) continue;
-
-        rawRules.push({
-          action: permissionActionMap[action],
-          subject: resource,
-          conditions: getScopeConditions(resource, scope),
-        });
-      }
     }
 
     return rawRules;
+  }
+
+  private getScopedRules(
+    permissions: RolePermission[],
+    scope: TenantScope,
+  ): RawRuleOf<AppAbility>[] {
+    return permissions.flatMap(({ resource, action }) =>
+      isGrantableSubject(resource)
+        ? [
+            {
+              action: permissionActionMap[action],
+              subject: resource,
+              conditions: getScopeConditions(resource, scope),
+            },
+          ]
+        : [],
+    );
   }
 
   createAbility(rawRules: RawRuleOf<AppAbility>[]) {

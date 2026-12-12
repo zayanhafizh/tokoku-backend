@@ -1,8 +1,13 @@
 import { CACHE_MANAGER, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Prisma, RoleType } from '@prisma/client';
 import { Cache } from 'cache-manager';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthContext } from './types/auth-context.type';
+
+const selectRolePermissions = {
+  listPermission: { select: { resource: true, action: true } },
+} satisfies Prisma.RoleSelect;
 
 @Injectable()
 export class AuthContextService {
@@ -13,7 +18,7 @@ export class AuthContextService {
   ) {}
 
   private cacheKey(userId: string) {
-    return `authContext:${userId}`;
+    return `authContext:v2:${userId}`;
   }
 
   get(userId: string): Promise<AuthContext | null> {
@@ -31,20 +36,24 @@ export class AuthContextService {
         name: true,
         email: true,
         isActive: true,
-        isSuperAdmin: true,
+        systemRole: { select: selectRolePermissions },
         listOwnedBusiness: {
-          select: { id: true, listStore: { select: { id: true } } },
+          select: {
+            id: true,
+            listStore: { select: { id: true } },
+            listRole: {
+              select: selectRolePermissions,
+              where: { type: RoleType.OWNER },
+              take: 1,
+            },
+          },
         },
         listStoreMember: {
           select: {
             storeId: true,
             roleId: true,
             store: { select: { businessId: true, isActive: true } },
-            role: {
-              select: {
-                listPermission: { select: { resource: true, action: true } },
-              },
-            },
+            role: { select: selectRolePermissions },
           },
         },
       },
@@ -58,11 +67,12 @@ export class AuthContextService {
         id: user.id,
         name: user.name,
         email: user.email,
-        isSuperAdmin: user.isSuperAdmin,
       },
+      systemPermissions: user.systemRole?.listPermission ?? [],
       ownedBusinesses: user.listOwnedBusiness.map((business) => ({
         businessId: business.id,
         storeIds: business.listStore.map((store) => store.id),
+        permissions: business.listRole[0]?.listPermission ?? [],
       })),
       memberships: user.listStoreMember
         .filter((member) => member.store.isActive)

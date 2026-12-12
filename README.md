@@ -49,7 +49,12 @@ Catatan: compose memakai port 5432 dan 6379. Hentikan PostgreSQL/Redis lokal ata
 
 Aturan akses:
 
-- **Pemilik usaha** (`business.owner_id`) mendapat `manage` atas semua data usahanya.
+Semua peran tersimpan di tabel `role`, dibedakan lewat kolom `type`:
+
+- **Super Admin** (`type = SUPER_ADMIN`, tanpa `business_id`) dipasang ke user lewat `users.system_role_id`. Permission-nya `all:MANAGE`, berlaku di seluruh usaha.
+- **Pemilik** (`type = OWNER`) dibuat otomatis satu per usaha saat usaha dibuat, dan berlaku untuk user di `business.owner_id`. Permission-nya `MANAGE` atas semua subject di usaha tersebut.
+- Kedua peran sistem di atas dikelola oleh aplikasi dan seeder, tidak bisa diubah, dihapus, atau dipasang ke anggota cabang lewat API.
+- Peran buatan usaha (`type = CUSTOM`, misalnya Kasir) dipasang ke anggota cabang lewat `store_member`.
 - **Anggota cabang** (`store_member`) mendapat izin sesuai `permission` milik role-nya, dibatasi pada cabang tempat dia bergabung. `permission.resource` berisi nama subject, misalnya `Sale`, `Product`, `Booking` (daftar lengkap di `src/casl/types/subject.type.ts`), dan `permission.action` salah satu dari `MANAGE`, `CREATE`, `READ`, `UPDATE`, `DELETE`.
 - Data level usaha (Product, Category, Customer, Role) dibatasi `business_id`, data level cabang (Sale, Stock, Booking, dst.) dibatasi `store_id`.
 - Cache otorisasi otomatis dibersihkan saat usaha/cabang dibuat, keanggotaan berubah, atau permission role diubah.

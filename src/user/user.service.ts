@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, RoleType } from '@prisma/client';
 import { compare, hash } from 'bcryptjs';
 import { AuthContextService } from '../auth/auth-context.service';
 import { PASSWORD_SALT_ROUNDS } from '../auth/auth.service';
@@ -116,8 +116,21 @@ export class UserService {
       throw new BadRequestException('Email sudah terdaftar');
   }
 
+  private async assertSystemRole(systemRoleId?: string | null) {
+    if (!systemRoleId) return;
+
+    const role = await this.prisma.role.findUnique({
+      select: { type: true },
+      where: { id: systemRoleId },
+    });
+
+    if (role?.type !== RoleType.SUPER_ADMIN)
+      throw new BadRequestException('Peran sistem tidak ditemukan');
+  }
+
   async create({ password, ...createDto }: CreateUserDto) {
     await this.assertEmailAvailable(createDto.email);
+    await this.assertSystemRole(createDto.systemRoleId);
 
     return this.prisma.user.create({
       select: selectManagedUser,
@@ -133,17 +146,21 @@ export class UserService {
     id: string,
     updateDto: AdminUpdateUserDto,
   ) {
-    await this.findOne(id);
+    const existing = await this.findOne(id);
 
     if (
       id === currentUser.id &&
-      (updateDto.isActive === false || updateDto.isSuperAdmin === false)
+      (updateDto.isActive === false ||
+        (updateDto.systemRoleId !== undefined &&
+          updateDto.systemRoleId !== existing.systemRoleId))
     )
       throw new BadRequestException(
-        'Anda tidak dapat menonaktifkan atau mencabut hak superadmin akun sendiri',
+        'Anda tidak dapat menonaktifkan atau mengubah peran sistem akun sendiri',
       );
 
     if (updateDto.email) await this.assertEmailAvailable(updateDto.email, id);
+
+    await this.assertSystemRole(updateDto.systemRoleId);
 
     const user = await this.prisma.user.update({
       select: selectManagedUser,

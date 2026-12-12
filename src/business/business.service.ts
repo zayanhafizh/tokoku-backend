@@ -5,11 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, RoleType } from '@prisma/client';
 import { AuthContextService } from '../auth/auth-context.service';
 import { UserPayload } from '../common/classes/user-payload.class';
 import { PaginationService } from '../pagination/pagination.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { OWNER_ROLE_NAME, ownerRolePermissions } from '../role/system-role';
 import { selectBusiness } from './business.select';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { FindManyBusinessDto } from './dto/find-many-business.dto';
@@ -51,7 +52,17 @@ export class BusinessService {
   async create(user: UserPayload, createDto: CreateBusinessDto) {
     const business = await this.prisma.business.create({
       select: selectBusiness,
-      data: { ...createDto, ownerId: user.id },
+      data: {
+        ...createDto,
+        ownerId: user.id,
+        listRole: {
+          create: {
+            name: OWNER_ROLE_NAME,
+            type: RoleType.OWNER,
+            listPermission: { create: ownerRolePermissions },
+          },
+        },
+      },
     });
 
     await this.authContext.invalidate([user.id]);
@@ -87,7 +98,7 @@ export class BusinessService {
             listStore: true,
             listProduct: true,
             listCustomer: true,
-            listRole: true,
+            listRole: { where: { type: { not: RoleType.OWNER } } },
           },
         },
       },
@@ -108,6 +119,9 @@ export class BusinessService {
 
     await this.prisma.$transaction([
       this.prisma.category.deleteMany({ where: { businessId: id } }),
+      this.prisma.role.deleteMany({
+        where: { businessId: id, type: RoleType.OWNER },
+      }),
       this.prisma.business.delete({ where: { id } }),
     ]);
 

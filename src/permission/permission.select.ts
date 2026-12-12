@@ -5,7 +5,7 @@ export const selectPermission = {
   roleId: true,
   resource: true,
   action: true,
-  role: { select: { id: true, name: true, businessId: true } },
+  role: { select: { id: true, name: true, businessId: true, type: true } },
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.PermissionSelect;

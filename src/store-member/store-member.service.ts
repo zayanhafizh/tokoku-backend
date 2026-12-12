@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, RoleType } from '@prisma/client';
 import { AuthContextService } from '../auth/auth-context.service';
 import { ScopeGuardService } from '../casl/scope-guard.service';
 import { UserPayload } from '../common/classes/user-payload.class';
@@ -56,7 +56,7 @@ export class StoreMemberService {
         where: { id: storeId },
       }),
       this.prisma.role.findUnique({
-        select: { businessId: true },
+        select: { businessId: true, type: true },
         where: { id: roleId },
       }),
     ]);
@@ -65,6 +65,11 @@ export class StoreMemberService {
 
     if (!role || role.businessId !== store.businessId)
       throw new BadRequestException('Role tidak ditemukan pada usaha ini');
+
+    if (role.type !== RoleType.CUSTOM)
+      throw new BadRequestException(
+        'Peran sistem tidak dapat diberikan ke anggota cabang',
+      );
   }
 
   async create(

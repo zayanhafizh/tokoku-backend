@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, RoleType } from '@prisma/client';
 import { AuthContextService } from '../auth/auth-context.service';
 import { ScopeGuardService } from '../casl/scope-guard.service';
 import { UserPayload } from '../common/classes/user-payload.class';
@@ -15,6 +15,13 @@ import { FindManyRoleDto } from './dto/find-many-role.dto';
 import { PaginateRoleDto } from './dto/paginate-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { selectRole } from './role.select';
+
+export function assertCustomRole(type: RoleType) {
+  if (type !== RoleType.CUSTOM)
+    throw new BadRequestException(
+      'Peran sistem dikelola otomatis dan tidak dapat diubah',
+    );
+}
 
 @Injectable()
 export class RoleService {
@@ -89,11 +96,13 @@ export class RoleService {
 
   async update({ ability }: UserPayload, id: string, updateDto: UpdateRoleDto) {
     const resource = await this.prisma.role.findFirst({
-      select: { id: true },
+      select: { id: true, type: true },
       where: { id, AND: [accessibleBy(ability, 'update').Role] },
     });
 
     if (!resource) throw new NotFoundException('Role tidak ditemukan');
+
+    assertCustomRole(resource.type);
 
     return this.prisma.role.update({
       select: selectRole,
@@ -109,6 +118,8 @@ export class RoleService {
     });
 
     if (!resource) throw new NotFoundException('Role tidak ditemukan');
+
+    assertCustomRole(resource.type);
 
     if (resource._count.listStoreMember > 0)
       throw new BadRequestException(

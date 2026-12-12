@@ -19,18 +19,21 @@ model User {
   phone        String?
   passwordHash String  @map("password_hash")
   isActive     Boolean @default(true) @map("is_active")
-  isSuperAdmin Boolean @default(false) @map("is_super_admin")
+  systemRoleId String? @map("system_role_id") @db.Uuid
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  listOwnedBusiness            Business[]
-  listStoreMember              StoreMember[]
-  listSaleAsCashier            Sale[]
-  listServiceProvider          ServiceProvider[]
-  listStockMovementCreated     StockMovement[]
-  listBookingCreated           Booking[]
+  systemRole Role? @relation(fields: [systemRoleId], references: [id], onDelete: Restrict)
 
+  listOwnedBusiness        Business[]
+  listStoreMember          StoreMember[]
+  listSaleAsCashier        Sale[]
+  listServiceProvider      ServiceProvider[]
+  listStockMovementCreated StockMovement[]
+  listBookingCreated       Booking[]
+
+  @@index([systemRoleId])
   @@map("users")
 }
 
@@ -82,19 +85,22 @@ model Store {
 }
 
 model Role {
-  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId String @map("business_id") @db.Uuid
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId String?  @map("business_id") @db.Uuid
   name       String
+  type       RoleType @default(CUSTOM)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  business Business @relation(fields: [businessId], references: [id])
+  business Business? @relation(fields: [businessId], references: [id], onDelete: Restrict)
 
   listPermission  Permission[]
   listStoreMember StoreMember[]
+  listSystemUser  User[]
 
   @@unique([businessId, name])
+  @@index([businessId, type])
   @@map("role")
 }
 
@@ -408,6 +414,12 @@ enum BusinessType {
   RENTAL
   ACCOMMODATION
   OTHER
+}
+
+enum RoleType {
+  SUPER_ADMIN
+  OWNER
+  CUSTOM
 }
 
 enum PermissionAction {

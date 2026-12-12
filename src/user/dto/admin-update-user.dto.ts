@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEmail, IsOptional } from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsUUID } from 'class-validator';
 import { UpdateUserDto } from './update-user.dto';
 
 export class AdminUpdateUserDto extends UpdateUserDto {
@@ -13,6 +13,6 @@ export class AdminUpdateUserDto extends UpdateUserDto {
   public isActive?: boolean;
 
   @IsOptional()
-  @IsBoolean()
-  public isSuperAdmin?: boolean;
+  @IsUUID()
+  public systemRoleId?: string | null;
 }
