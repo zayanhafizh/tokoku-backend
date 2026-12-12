@@ -1,5 +1,9 @@
 import { accessibleBy } from '@casl/prisma';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ScopeGuardService } from '../casl/scope-guard.service';
 import { UserPayload } from '../common/classes/user-payload.class';
@@ -10,6 +14,7 @@ import { CreateCategoryDto } from './dto/create-category.dto';
 import { FindManyCategoryDto } from './dto/find-many-category.dto';
 import { PaginateCategoryDto } from './dto/paginate-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { UpdateCategoryProductDto } from './dto/update-category-product.dto';
 
 @Injectable()
 export class CategoryService {
@@ -74,6 +79,54 @@ export class CategoryService {
       data: updateDto,
       where: { id },
     });
+  }
+
+  async updateProducts(
+    user: UserPayload,
+    id: string,
+    { addProductIds, removeProductIds }: UpdateCategoryProductDto,
+  ) {
+    const category = await this.prisma.category.findFirst({
+      select: { id: true, businessId: true },
+      where: { id, AND: [accessibleBy(user.ability).Category] },
+    });
+
+    if (!category) throw new NotFoundException('Kategori tidak ditemukan');
+
+    if (addProductIds.some((productId) => removeProductIds.includes(productId)))
+      throw new BadRequestException(
+        'Produk tidak boleh ditambah dan dilepas sekaligus',
+      );
+
+    const editableProduct: Prisma.ProductWhereInput = {
+      businessId: category.businessId,
+      deletedAt: null,
+      AND: [accessibleBy(user.ability, 'update').Product],
+    };
+
+    await this.prisma.$transaction(async (tx) => {
+      if (addProductIds.length > 0) {
+        const added = await tx.product.updateMany({
+          data: { categoryId: id },
+          where: { ...editableProduct, id: { in: addProductIds } },
+        });
+
+        if (added.count !== addProductIds.length)
+          throw new NotFoundException('Sebagian produk tidak ditemukan');
+      }
+
+      if (removeProductIds.length > 0)
+        await tx.product.updateMany({
+          data: { categoryId: null },
+          where: {
+            ...editableProduct,
+            id: { in: removeProductIds },
+            categoryId: id,
+          },
+        });
+    });
+
+    return this.findOne(user, id);
   }
 
   async remove({ ability }: UserPayload, id: string) {

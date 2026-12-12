@@ -15,6 +15,7 @@ import { CreateCategoryDto } from './dto/create-category.dto';
 import { FindManyCategoryDto } from './dto/find-many-category.dto';
 import { PaginateCategoryDto } from './dto/paginate-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { UpdateCategoryProductDto } from './dto/update-category-product.dto';
 import { CategoryService } from './category.service';
 
 @Controller({
@@ -54,6 +55,16 @@ export class CategoryController {
     @Body() updateDto: UpdateCategoryDto,
   ) {
     return this.categoryService.update(user, id, updateDto);
+  }
+
+  @Patch(':id/product')
+  @Rule('update', 'Product')
+  updateProducts(
+    @User() user: UserPayload,
+    @Id() id: string,
+    @Body() updateDto: UpdateCategoryProductDto,
+  ) {
+    return this.categoryService.updateProducts(user, id, updateDto);
   }
 
   @Delete(':id')
