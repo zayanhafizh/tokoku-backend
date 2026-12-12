@@ -76,10 +76,13 @@ export class UserService {
   }
 
   findAll(
-    { search, ...findManyDto }: FindManyUserDto,
+    { search, hasSystemRole, ...findManyDto }: FindManyUserDto,
     paginationDto: PaginateUserDto,
   ) {
     const where: Prisma.UserWhereInput = { AND: [findManyDto] };
+
+    if (hasSystemRole !== undefined)
+      where.systemRoleId = hasSystemRole ? { not: null } : null;
 
     if (search)
       where.OR = [
